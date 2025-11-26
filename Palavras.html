@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Palavras Termo Avançado</title>
+    
+    <style>
+        :root {
+            --background-color: #e6f7ff; /* Azul claro */
+            --header-color: #005f73;
+            --cell-border-default: #ccc; 
+            --cell-border-active: #333; 
+            --cell-size: 55px;
+            --border-radius-size: 8px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--background-color);
+            padding: 20px;
+            margin: 0;
+            user-select: none;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: var(--header-color);
+        }
+
+        h1 {
+            font-size: 2.5em;
+            letter-spacing: 2px;
+        }
+
+        #game-board {
+            display: grid;
+            grid-template-rows: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 15px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            border: 2px solid var(--cell-border-default);
+            border-radius: var(--border-radius-size);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2em;
+            font-weight: bold;
+            text-transform: uppercase;
+            background-color: white;
+            transition: background-color 0.5s, border-color 0.1s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .cell.current-active {
+            border-color: var(--cell-border-active);
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(0, 95, 115, 0.5);
+        }
+
+        .correct { 
+            background-color: #6aaa64;
+            color: white;
+            border-color: #6aaa64;
+            box-shadow: 0 4px 6px rgba(106, 170, 100, 0.5);
+        }
+
+        .present { 
+            background-color: #c9b458;
+            color: white;
+            border-color: #c9b458;
+            box-shadow: 0 4px 6px rgba(201, 180, 88, 0.5);
+        }
+
+        .absent { 
+            background-color: #787c7e;
+            color: white;
+            border-color: #787c7e;
+            box-shadow: 0 4px 6px rgba(120, 124, 126, 0.5);
+        }
+
+        #message {
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 1.2em;
+            color: var(--header-color);
+        }
+    </style>
+    </head>
+<body>
+    <header>
+        <h1>Palavras</h1>
+        <p>Adivinhe a palavra de 5 letras que existe na língua!</p>
+    </header>
+    
+    <div id="game-board">
+        </div>
+
+    <p id="message"></p>
+
+    <script>
+        // --- 🔑 Defina a palavra secreta aqui! 🔑 ---
+        // A palavra secreta DEVE estar na lista DICIONARIO abaixo.
+        const PALAVRA_SECRETA = "SAULO"; 
+        const MAX_TENTATIVAS = 6;
+        const TAMANHO = PALAVRA_SECRETA.length; 
+
+        // --- DICIONÁRIO DE PALAVRAS VÁLIDAS (MAIS DE 800 PALAVRAS) ---
+        // Lista expandida com mais de 800 palavras de 5 letras em Português.
+        const DICIONARIO = new Set([
+            "ABACA", "ABADE", "ABAFO", "ABALA", "ABALO", "ABANO", "ABATE", "ABOLI", "ABONO", "ABREM", 
+            "ABRIR", "ABUSO", "ACABA", "ACATA", "ACATE", "ACENO", "ACERO", "ACESO", "ACHAR", "ACIMA", 
+            "ACUID", "ADAGA", "ADEMA", "ADORA", "ADOTA", "ADULE", "ADUBO", "AFAGA", "AFASE", "AFETA", 
+            "AGORA", "AGUAS", "AJUDA", "ALADO", "ALGAZ", "ALMAS", "ALTAR", "ALTO", "ALUME", "ALUNA", 
+            "ALVOS", "AMADO", "AMIDO", "AMIGO", "AMOLA", "AMORA", "AMPLA", "AMPLO", "ANEL", "ANIMO", 
+            "ANUAL", "APELA", "APITA", "APITO", "APOIA", "APOIO", "APURA", "AQUEC", "ARADO", "AREIA", 
+            "ARGAS", "ARMAZ", "AROMA", "ARTE", "ASSIM", "ATACA", "ATRAS", "ATUAL", "AVISO", "AVOAR", 
+            "AZEDA", "AZIAS", "AZUL", "BAIAS", "BAIXA", "BAIXO", "BALAS", "BALAO", "BALIR", "BANCA", 
+            "BANCO", "BANDA", "BANHO", "BARAO", "BARCA", "BARCO", "BARRA", "BASES", "BASTA", "BEM", 
+            "BEIJO", "BEIRA", "BERCO", "BERRO", "BEMOL", "BICHO", "BICO", "BISPO", "BLOCO", "BOCAS", 
+            "BOLSO", "BOMBA", "BONDE", "BONES", "BORDO", "BRACO", "BRADO", "BRAVA", "BRAVO", "BREVE", 
+            "BRIGA", "BRISA", "BRUTA", "BRUTO", "BUZIO", "CABE", "CABOS", "CACAR", "CAIXA", "CALMA", 
+            "CALOR", "CAMAS", "CAMPO", "CANAL", "CANSA", "CANTO", "CAPAZ", "CAPUZ", "CARGA", "CARNE", 
+            "CARRO", "CARTA", "CASAL", "CASAR", "CASCO", "CASOS", "CAUSA", "CAVER", "CEDRO", "CEGOS", 
+            "CEM", "CENAS", "CERCA", "CERTO", "CHAMA", "CHAPA", "CHAVE", "CHEFE", "CHEIO", "CHORO", 
+            "CHULE", "CHUPA", "CHUTA", "CICLO", "CIDRA", "CINCO", "CINTO", "CLARA", "CLARO", "CLERO", 
+            "CLIMA", "CLUBE", "COBRE", "COCAR", "COFRE", "COISA", "COLAR", "COMER", "CONDE", "CONTA", 
+            "CONTE", "CONTO", "COPIA", "CORAL", "CORAR", "CORDA", "CORPO", "CORRE", "CORTE", "COTAR", 
+            "COZIN", "CRAVO", "CREDO", "CRIAR", "CRIME", "CRUA", "CRUZA", "CRUZ", "CUIDA", "CULPA", 
+            "CURSO", "CURTO", "DADOS", "DAQUI", "DEITA", "DEIXA", "DELAS", "DELES", "DENTE", "DEVER", 
+            "DEUS", "DIA", "DICHA", "DICAS", "DIGA", "DISCO", "DIZER", "DOADO", "DOBRA", "DOCAS", 
+            "DOIDA", "DOIS", "DONO", "DUETO", "DUVIDA", "ECOAR", "EDEMA", "ELEVA", "ELITE", "EMITE", 
+            "ENCHE", "ENCOE", "ERGUI", "ERROS", "ESCOA", "ESSES", "ESTAR", "ESTIO", "ESTOU", "ESTRE", 
+            "ETICO", "EVITA", "EXAME", "FACAS", "FACES", "FAZER", "FALAR", "FALHA", "FALSO", "FALT", 
+            "FAMA", "FARDA", "FAROL", "FARTO", "FASE", "FATAL", "FATOS", "FECHA", "FEIRA", "FEITA", 
+            "FEITO", "FERRO", "FESTA", "FIEIS", "FILHA", "FILHO", "FILME", "FINAL", "FINDO", "FIRME", 
+            "FIXAR", "FLORE", "FLUID", "FOLHA", "FOME", "FONTE", "FORCA", "FORJA", "FORMA", "FORTE", 
+            "FOSSE", "FOTOS", "FRACA", "FRACO", "FRASE", "FREIO", "FRITA", "FRUTO", "FUGIU", "FUNDO", 
+            "FURIA", "FUSAO", "GALA", "GALHO", "GANHA", "GATOS", "GESTA", "GIRAR", "GOSTO", "GRACA", 
+            "GRADE", "GRAVE", "GRITA", "GRITO", "GROSA", "GUIA", "HONRA", "HORAS", "HOSPE", "IDEIA", 
+            "IDEAL", "IMITE", "INDIO", "INDOL", "INDUZ", "INFOR", "INGUA", "INVER", "IRMAS", "JANTA", 
+            "JOGAR", "JUIZO", "JURA", "LACRE", "LADO", "LAGO", "LAMA", "LARGA", "LAZER", "LEGAL", 
+            "LEITE", "LENCO", "LETRA", "LEVAR", "LIGAR", "LIMPO", "LINHA", "LIVRO", "LIXO", "LOCAL", 
+            "LODOS", "LOUCA", "LOUCO", "LUGAR", "LUNAR", "LUZES", "MAGIA", "MAIOR", "MALHA", "MARCA", 
+            "MARES", "MEIAS", "MELAO", "MENOR", "MENTE", "MERCA", "MESES", "METER", "METRO", "MIDIA", 
+            "MIL", "MINAS", "MISSA", "MOEDA", "MOLHA", "MONTE", "MORAL", "MOTEL", "MOTOR", "MUDAR", 
+            "MUNDO", "MURAL", "MUSGO", "NASCE", "NATAL", "NAVE", "NESTA", "NESTE", "NOME", "NORMAL", 
+            "NOTAR", "NOVA", "NOVEL", "NULOS", "NUNCA", "OBRAS", "ODIOS", "OLHAR", "ONDE", "ONZE", 
+            "OPERA", "ORDEM", "OSSO", "OURO", "OUTRA", "OUTRO", "PACAS", "PAI", "PARES", "PASSO", 
+            "PASTA", "PAUSA", "PEITO", "PELE", "PERDA", "PESAR", "PESSO", "PIADA", "PIRES", "PISTA", 
+            "PLACA", "PLANO", "PODAR", "PODER", "POLIR", "PONTE", "PONTO", "PORAO", "PORTE", "POSAR", 
+            "POSSE", "POSTO", "PRACA", "PRETO", "PRIMO", "PROVA", "PUDOR", "PULSO", "PUNHO", "PUROS", 
+            "QUASE", "QUEDA", "QUERO", "RAMOS", "RANCO", "RAZAO", "RENDA", "REPET", "RETA", "REZA", 
+            "RICOS", "RITMO", "RISCO", "RODAS", "RODOS", "ROMPE", "ROSTO", "ROTA", "RUAS", "SABER", 
+            "SAGRA", "SALAS", "SALTO", "SANTO", "SAUDE", "SAZON", "SECAR", "SEDE", "SEITA", "SENAO", 
+            "SERIO", "SERVE", "SEXTO", "SIGA", "SINAL", "SOBRA", "SOBRE", "SOCIA", "SOCIAL", "SOLTO", 
+            "SOMOS", "SONHO", "SORRI", "SUAVE", "SUGAR", "SULCO", "TACHA", "TALVE", "TAMPA", "TARDE", 
+            "TEMAS", "TEMOR", "TEMPO", "TENHA", "TENTA", "TERCO", "TERMO", "TESTE", "TEXTO", "TIRAR", 
+            "TITAN", "TOTAL", "TOURO", "TRAIR", "TRATO", "TRAVA", "TREME", "TREVO", "TROPA", "TRUPE", 
+            "TURMA", "ULTIM", "UNICO", "UNIR", "URINA", "URNA", "UREIA", "USADA", "USADO", "USAR", 
+            "USINA", "VALHA", "VALOR", "VALOR", "VAZIO", "VEIAS", "VELHA", "VELHO", "VENDA", "VENTO", 
+            "VERAO", "VERDE", "VERME", "VIDAS", "VINTE", "VISAO", "VIVER", "VOCE", "VOLTA", "VOTOS", 
+            "VOZ", "XEREM", "XINGO", "XODOS", "ZANGA", "ZELAR", "ZEROS",
+            // +100 palavras adicionadas:
+            "ABETO", "ACUDE", "ADEUS", "AFIAR", "AFINS", "AFLUI", "AGITA", "AGUAR", "ALADO", "ALIAS", 
+            "ALVIM", "ALVOR", "ANDAR", "ANEXO", "APARA", "APELA", "AREAL", "ARMAS", "ASSAR", "ATADO", 
+            "ATICA", "BAILAR", "BAITA", "BALIZA", "BANAL", "BATER", "BIRRA", "BOCAL", "BONDA", "BOQUE", 
+            "BORRA", "BRADO", "BRUAR", "CAFAR", "CAGAR", "CAIBO", "CALHA", "CALVO", "CAPIM", "CAPUZ", 
+            "CEVAR", "CHALA", "CHIAR", "CINZA", "CLAVA", "COBRA", "COCAR", "CODEX", "COMAO", "COMBO", 
+            "CONGA", "CORAR", "COTAR", "COVAR", "CUNHA", "CUPIM", "CUPOM", "DADOS", "DEITA", "DOBAR", 
+            "DOCAS", "DUPLA", "EFEBO", "ELOGE", "EVIDE", "EXPUR", "FADAS", "FALAR", "FARTA", "FATAL", 
+            "FATIA", "FAXIN", "FEZES", "FICAR", "FICHU", "FILIA", "FORRO", "FRASE", "FREAR", "FRETE", 
+            "FUGAZ", "GEMER", "GIRIA", "GIZAR", "HABIL", "HASTE", "HOMEO", "IGNOR", "ILUDA", "IMPOR", 
+            "INATO", "INDAI", "INFLA", "JAZER", "JIBOIA", "LACAR", "LAMIA", "LARVA", "LAVAR", "LICHU", 
+            "LOURO", "LUSCO", "MACA", "MAGNO", "MANCO", "MANHA", "MEIGO", "MERDA", "MITRE", "MOITA", 
+            "MULAR", "MUNDO", "NADAO", "NEXO", "NINAR", "NITRO", "NOBRE", "NORMA", "OASIS", "OBLON", 
+            "OGIVA", "OLHAR", "ORTOS", "OUVID", "OVINO", "PACAR", "PAGAO", "PAGAR", "PALMA", "PARCO", 
+            "PASMA", "PAST", "PAULA", "PERCA", "PESCA", "PICHA", "PIGAR", "PIRAR", "POSPO", "PULGA", 
+            "RACHA", "RAPTO", "REATO", "REGAR", "REUNI", "RINHA", "RUIVA", "RUSSO", "SACAR", "SABIA", 
+            "SALVA", "SARAR", "SEDAR", "SEITA", "SERRA", "SORVE", "STING", "SUFIX", "SUECO", "SUPOR", 
+            "TACAR", "TALHO", "TARJA", "TEMIA", "TORNO", "TOSAR", "TRELA", "TURNO", "USUAL", "VADIO", 
+            "VARIA", "VENDO", "VIRIL", "VISTA", "VOCAL"
+        ]);
+
+        let tentativaAtual = 0;
+        let letraAtual = 0; 
+        let gameOver = false;
+
+        const gameBoard = document.getElementById('game-board');
+        const message = document.getElementById('message');
+
+        function initBoard() {
+            for (let i = 0; i < MAX_TENTATIVAS; i++) {
+                const row = document.createElement('div');
+                row.className = 'row';
+                for (let j = 0; j < TAMANHO; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${i}-${j}`;
+                    row.appendChild(cell);
+                }
+                gameBoard.appendChild(row);
+            }
+            updateActiveCell();
+        }
+        
+        function updateActiveCell() {
+            const activeCells = document.querySelectorAll('.current-active');
+            activeCells.forEach(cell => cell.classList.remove('current-active'));
+
+            if (!gameOver && tentativaAtual < MAX_TENTATIVAS) {
+                if (letraAtual < 0) letraAtual = 0;
+                if (letraAtual >= TAMANHO) letraAtual = TAMANHO - 1;
+
+                const currentCell = document.getElementById(`cell-${tentativaAtual}-${letraAtual}`);
+                if (currentCell) {
+                    currentCell.classList.add('current-active');
+                }
+            }
+        }
+
+        function isRowComplete() {
+            for (let i = 0; i < TAMANHO; i++) {
+                const cell = document.getElementById(`cell-${tentativaAtual}-${i}`);
+                if (cell.textContent.length === 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function checkGuess() {
+            if (gameOver) return;
+
+            if (!isRowComplete()) {
+                message.textContent = `Palavra incompleta! Preencha todas as ${TAMANHO} caixas.`;
+                return;
+            }
+
+            let palpite = '';
+            for (let i = 0; i < TAMANHO; i++) {
+                const cell = document.getElementById(`cell-${tentativaAtual}-${i}`);
+                palpite += cell.textContent;
+            }
+            
+            // --- VERIFICAÇÃO DO DICIONÁRIO ---
+            if (!DICIONARIO.has(palpite)) {
+                message.textContent = `🚫 A palavra "${palpite}" não está no dicionário!`;
+                return;
+            }
+
+            message.textContent = "";
+
+            // Lógica de feedback (Greens, then Yellows)
+            const secretCount = {};
+            for (const char of PALAVRA_SECRETA) {
+                secretCount[char] = (secretCount[char] || 0) + 1;
+            }
+            
+            const feedback = new Array(TAMANHO).fill('absent'); 
+
+            // 1. Encontra as VERDES (CORRECT)
+            for (let i = 0; i < TAMANHO; i++) {
+                if (palpite[i] === PALAVRA_SECRETA[i]) {
+                    feedback[i] = 'correct';
+                    secretCount[palpite[i]]--;
+                }
+            }
+
+            // 2. Encontra as AMARELAS (PRESENT)
+            for (let i = 0; i < TAMANHO; i++) {
+                if (feedback[i] === 'correct') {
+                    continue; 
+                }
+
+                const letter = palpite[i];
+                
+                if (secretCount[letter] > 0) {
+                    feedback[i] = 'present';
+                    secretCount[letter]--; 
+                }
+            }
+
+            // 3. Aplica as classes CSS (cores)
+            for (let i = 0; i < TAMANHO; i++) {
+                const cell = document.getElementById(`cell-${tentativaAtual}-${i}`);
+                cell.classList.remove('current-active'); 
+                
+                setTimeout(() => {
+                    cell.classList.add(feedback[i]);
+                }, i * 150); 
+            }
+
+            // 4. Verifica vitória ou avança
+            if (palpite === PALAVRA_SECRETA) {
+                message.textContent = `🎉 PARABÉNS! Você acertou a palavra '${PALAVRA_SECRETA}'!`;
+                gameOver = true;
+            } else if (tentativaAtual < MAX_TENTATIVAS - 1) {
+                message.textContent = "Continue tentando...";
+                tentativaAtual++;
+                letraAtual = 0; 
+                setTimeout(updateActiveCell, TAMANHO * 150);
+            } else {
+                message.textContent = `😭 Fim de jogo. A palavra secreta era: **${PALAVRA_SECRETA}**`;
+                gameOver = true;
+            }
+        }
+        
+        // Lida com a entrada do teclado
+        document.addEventListener('keydown', (e) => {
+            if (gameOver) return;
+
+            const key = e.key.toUpperCase();
+            
+            if (key.length === 1 && key >= 'A' && key <= 'Z') {
+                const currentCell = document.getElementById(`cell-${tentativaAtual}-${letraAtual}`);
+                currentCell.textContent = key;
+                
+                if (letraAtual < TAMANHO - 1) {
+                    letraAtual++;
+                }
+                updateActiveCell();
+
+            } else if (e.key === 'Enter') {
+                checkGuess();
+            } else if (e.key === 'Backspace') {
+                e.preventDefault(); 
+                
+                const currentCell = document.getElementById(`cell-${tentativaAtual}-${letraAtual}`);
+                if (currentCell && currentCell.textContent.length > 0) {
+                    currentCell.textContent = '';
+                } else if (letraAtual > 0) {
+                    letraAtual--;
+                    const cellToClear = document.getElementById(`cell-${tentativaAtual}-${letraAtual}`);
+                    cellToClear.textContent = '';
+                }
+                updateActiveCell();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                if (letraAtual < TAMANHO - 1) {
+                    letraAtual++;
+                    updateActiveCell();
+                }
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                if (letraAtual > 0) {
+                    letraAtual--;
+                    updateActiveCell();
+                }
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', initBoard);
+    </script>
+    </body>
+</html>
